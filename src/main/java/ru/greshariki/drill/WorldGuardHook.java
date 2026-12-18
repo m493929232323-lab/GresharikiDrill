@@ -23,7 +23,7 @@ public class WorldGuardHook {
     private final GresharikiDrill plugin;
     private final Mode mode;
 
-    private WorldGuardHook(GresharikiDrill plugin) {
+    public WorldGuardHook(GresharikiDrill plugin) {
         this.plugin = plugin;
         String raw = plugin.getConfig().getString("region-mode", "flag-based").toLowerCase().trim();
         switch (raw) {
