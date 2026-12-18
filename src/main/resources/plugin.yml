@@ -1,7 +1,7 @@
 name: GresharikiDrill
 version: '1.0.0'
 main: ru.greshariki.drill.GresharikiDrill
-api-version: '26.3'
+api-version: '1.20'
 author: Greshariki
 description: Кирка-бур 3x3x3 от Грешариков — копает куб вокруг сломанного блока
 softdepend: [WorldGuard]
