@@ -21,7 +21,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Логика бура: сломал блок — ломается куб 3x3x3.
+ * Логика бура: сломал блок — ломается куб.
+ * Размеры по вертикали настраиваются в config.yml:
+ * cube-y-down (слоёв вниз) и cube-y-up (слоёв вверх).
+ * По горизонтали всегда 3x3 (радиус 1).
  * Для каждого блока куба бросается синтетический BlockBreakEvent,
  * чтобы другие плагины (например, MiningMoney) видели каждое сломание.
  */
@@ -88,8 +91,12 @@ public class DrillListener implements Listener {
         int durabilityCost = plugin.getConfig().getInt("durability-per-block", 1);
         boolean creative = player.getGameMode() == GameMode.CREATIVE;
 
+        // Настраиваемая высота куба: слоёв вниз и вверх от сломанного блока.
+        int yDown = plugin.getConfig().getInt("cube-y-down", 1);
+        int yUp = plugin.getConfig().getInt("cube-y-up", 1);
+
         for (int x = -1; x <= 1; x++) {
-            for (int y = -1; y <= 1; y++) {
+            for (int y = -yDown; y <= yUp; y++) {
                 for (int z = -1; z <= 1; z++) {
                     Block block = base.clone().add(x, y, z).getBlock();
                     if (block.getType().isAir() || block.isLiquid()) continue;
@@ -157,10 +164,6 @@ public class DrillListener implements Listener {
 
     private void playerHandRemove(ItemStack tool) {
         // Сломанную кирку убираем из руки в слоте, где она была.
-        org.bukkit.entity.Player[] dummy = new org.bukkit.entity.Player[0]; // placeholder
-        // В listeners у нас нет ссылки на игрока — сломанную кирку уберёт вызывающий код,
-        // поэтому фактическое удаление делаем через метку:
-        // (упрощение 1.0.0: кирка ломается только при живой мете)
         tool.setAmount(0);
     }
 
