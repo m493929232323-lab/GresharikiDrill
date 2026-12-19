@@ -4,6 +4,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -21,10 +22,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Логика бура: сломал блок — ломается куб.
- * Размеры по вертикали настраиваются в config.yml:
- * cube-y-down (слоёв вниз) и cube-y-up (слоёв вверх).
- * По горизонтали всегда 3x3 (радиус 1).
+ * Логика бура: сломал блок — ломается куб 3x3x3.
+ * Куб ориентируется по направлению взгляда:
+ *   - смотришь вниз (pitch ниже -45)   -> куб уходит вниз;
+ *   - смотришь вверх (pitch выше 45)   -> куб уходит вверх;
+ *   - смотришь вбок                    -> куб уходит в стену перед тобой.
+ * Блок удара — центр куба.
  * Для каждого блока куба бросается синтетический BlockBreakEvent,
  * чтобы другие плагины (например, MiningMoney) видели каждое сломание.
  */
@@ -91,14 +94,45 @@ public class DrillListener implements Listener {
         int durabilityCost = plugin.getConfig().getInt("durability-per-block", 1);
         boolean creative = player.getGameMode() == GameMode.CREATIVE;
 
-        // Настраиваемая высота куба: слоёв вниз и вверх от сломанного блока.
-        int yDown = plugin.getConfig().getInt("cube-y-down", 1);
-        int yUp = plugin.getConfig().getInt("cube-y-up", 1);
+        // Определяем направление взгляда: вниз, вверх или по горизонтали.
+        float pitch = player.getLocation().getPitch();
+        int dx = 0, dy = 0, dz = 0;
+        if (pitch > 45) {
+            dy = -1; // смотришь вниз — куб уходит вниз
+        } else if (pitch < -45) {
+            dy = 1;  // смотришь вверх — куб уходит вверх
+        } else {
+            switch (player.getFacing()) {
+                case NORTH -> dz = -1;
+                case SOUTH -> dz = 1;
+                case WEST -> dx = -1;
+                case EAST -> dx = 1;
+                default -> { }
+            }
+        }
 
-        for (int x = -1; x <= 1; x++) {
-            for (int y = -yDown; y <= yUp; y++) {
-                for (int z = -1; z <= 1; z++) {
-                    Block block = base.clone().add(x, y, z).getBlock();
+        // Две перпендикулярные оси для сечения 3x3.
+        int p1x = 0, p1y = 0, p1z = 0;
+        int p2x = 0, p2y = 0, p2z = 0;
+        if (dy != 0) {          // вертикальное копание: сечение по X и Z
+            p1x = 1;
+            p2z = 1;
+        } else if (dx != 0) {   // горизонталь вдоль X: сечение по Y и Z
+            p1y = 1;
+            p2z = 1;
+        } else {                // горизонталь вдоль Z: сечение по X и Y
+            p1x = 1;
+            p2y = 1;
+        }
+
+        for (int w = -1; w <= 1; w++) {       // вдоль взгляда
+            for (int u = -1; u <= 1; u++) {   // перпендикуляр 1
+                for (int v = -1; v <= 1; v++) { // перпендикуляр 2
+                    Block block = base.clone().add(
+                            dx * w + p1x * u + p2x * v,
+                            dy * w + p1y * u + p2y * v,
+                            dz * w + p1z * u + p2z * v
+                    ).getBlock();
                     if (block.getType().isAir() || block.isLiquid()) continue;
 
                     // Build-право на каждый блок — иначе WG молча отменит часть куба.
